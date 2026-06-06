@@ -11,8 +11,9 @@ return {
       vim.g.vimtex_compiler_method = "latexmk"
       vim.g.vimtex_compiler_latexmk = {
         bibtex_backend = "biber",
+        continuous = 1,
         options = {
-          "-pdf",
+          "-xelatex",
           "-shell-escape",
           "-verbose",
           "-file-line-error",
@@ -41,6 +42,14 @@ return {
 
       -- Set local leader key
       vim.g.maplocalleader = ","
+
+      -- Stop compiler on exit to prevent stale latexmk processes
+      vim.api.nvim_create_autocmd("VimLeave", {
+        pattern = "*.tex",
+        callback = function()
+          vim.cmd("VimtexStop")
+        end,
+      })
 
       -- <leader>c to compile
       vim.api.nvim_create_autocmd("FileType", {
@@ -173,6 +182,16 @@ return {
         vim.cmd("highlight Normal guibg=none")
         vim.cmd("highlight NormalFloat guibg=none")
       end,
+    },
+  },
+
+  -- bibdrop: paste BibTeX from clipboard into .bib and insert cite command
+  {
+    dir = "/home/juuso/repositories/bibdrop.nvim",
+    ft = "tex",
+    opts = {
+      cite_command = "cite", -- "cite", "parencite", "textcite"
+      keybinding = "<leader>B",
     },
   },
 
