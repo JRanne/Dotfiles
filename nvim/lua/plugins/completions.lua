@@ -112,7 +112,8 @@ return {
       -- LaTeX-specific completion
       cmp.setup.filetype('tex', {
         sources = cmp.config.sources({
-          { name = 'luasnip', priority = 1000 },
+          { name = 'nvim_lsp', priority = 1000 },
+          { name = 'luasnip', priority = 900 },
           { name = 'omni', priority = 800 },
           { name = 'buffer', priority = 500 },
         })

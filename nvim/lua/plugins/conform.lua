@@ -17,6 +17,13 @@ return {
     formatters_by_ft = {
       lua = { "stylua" },
       python = { "isort", "black" },
+      go = { "goimports", "gofmt" },
+      javascript = { "prettier" },
+      javascriptreact = { "prettier" },
+      typescript = { "prettier" },
+      typescriptreact = { "prettier" },
+      terraform = { "terraform_fmt" },
+      ["terraform-vars"] = { "terraform_fmt" },
     },
     format_on_save = {
       -- These options will be passed to conform.format()

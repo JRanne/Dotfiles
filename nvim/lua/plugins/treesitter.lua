@@ -5,7 +5,7 @@ return {
     config = function()
       local config = require("nvim-treesitter.configs")
       config.setup({
-        ensure_installed = { "c", "lua", "vim", "vimdoc", "query", "markdown", "terraform", "go", "html", "css", "javascript", "yaml"},
+        ensure_installed = { "c", "lua", "vim", "vimdoc", "query", "markdown", "terraform", "go", "html", "css", "javascript", "typescript", "tsx", "python", "yaml", "json", "bash" },
         auto_install = true,
         highlight = {
           enable = true,

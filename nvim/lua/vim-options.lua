@@ -38,6 +38,6 @@ vim.keymap.set("n", "<leader>cp", "<cmd>Copilot chat prompts<CR>", { desc = "Ope
 -- Set additional filetypes
 vim.filetype.add({
   extension = {
-    tfvars = "text",  -- tfvars is not supported by terraformls, this is workaround
+    tfvars = "terraform-vars",
   }
 })

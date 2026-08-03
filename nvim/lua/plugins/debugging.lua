@@ -2,12 +2,14 @@ return {
 	"mfussenegger/nvim-dap",
 	dependencies = {
 		"leoluz/nvim-dap-go",
+		"mfussenegger/nvim-dap-python",
 		"rcarriga/nvim-dap-ui",
-    "tpope/vim-fugitive",
+		"tpope/vim-fugitive",
 	},
 	config = function()
-    require("dapui").setup()
+		require("dapui").setup()
 		require("dap-go").setup()
+		require("dap-python").setup("python")
 
 		local dap, dapui = require("dap"), require("dapui")
 
@@ -28,5 +30,7 @@ return {
 		vim.keymap.set("n", "<Leader>dc", ":DapContinue<CR>")
 		vim.keymap.set("n", "<Leader>dx", ":DapTerminate<CR>")
 		vim.keymap.set("n", "<Leader>do", ":DapStepOver<CR>")
+		vim.keymap.set("n", "<Leader>di", ":DapStepInto<CR>")
+		vim.keymap.set("n", "<Leader>dO", ":DapStepOut<CR>")
 	end,
 }

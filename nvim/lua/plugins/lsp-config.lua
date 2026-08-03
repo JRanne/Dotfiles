@@ -66,10 +66,12 @@ return {
 
 			vim.lsp.config.terraformls = {
 				capabilities = capabilities,
+				filetypes = { "terraform", "terraform-vars" },
 			}
 
 			vim.lsp.config.tflint = {
 				capabilities = capabilities,
+				filetypes = { "terraform", "terraform-vars" },
 			}
 
 			vim.lsp.config.html = {
@@ -125,7 +127,7 @@ return {
 					yaml = {
 						schemas = {
 							["https://json.schemastore.org/github-workflow.json"] = "/.github/workflows/*",
-							["https://raw.githubusercontent.com/instrumenta/kubernetes-json-schema/master/v1.18.0-standalone-strict/all.json"] = {
+							["https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0-standalone-strict/all.json"] = {
 								"k8s/**/*.yaml",
 								"k8s/**/*.yml",
 								"kubernetes/**/*.yaml",
