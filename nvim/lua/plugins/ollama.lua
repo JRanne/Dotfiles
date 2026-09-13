@@ -12,7 +12,7 @@ return {
     {
       "<leader>oo",
       ":<c-u>lua require('ollama').prompt()<cr>",
-      desc = "ollama prompt",
+      desc = "Ollama: pick a prompt (menu)",
       mode = { "n", "v" },
     },
 
@@ -20,7 +20,7 @@ return {
     {
       "<leader>oG",
       ":<c-u>lua require('ollama').prompt('Generate_Code')<cr>",
-      desc = "ollama Generate Code",
+      desc = "Ollama: generate code from selection",
       mode = { "n", "v" },
     },
   },

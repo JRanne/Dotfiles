@@ -56,7 +56,7 @@ return {
 				callback = function()
 					vim.keymap.set("n", "<leader>c", "<cmd>VimtexCompile<CR>", {
 						buffer = true,
-						desc = "Compile LaTeX document",
+						desc = "LaTeX: compile document (vimtex)",
 					})
 				end,
 			})
@@ -118,8 +118,8 @@ return {
 					vim.opt_local.omnifunc = "vimtex#complete#omnifunc"
 
 					-- Soft wrap navigation
-					vim.keymap.set({ "n", "v" }, "j", "gj", { buffer = true, silent = true })
-					vim.keymap.set({ "n", "v" }, "k", "gk", { buffer = true, silent = true })
+					vim.keymap.set({ "n", "v" }, "j", "gj", { buffer = true, silent = true, desc = "LaTeX: down one screen line (soft wrap)" })
+					vim.keymap.set({ "n", "v" }, "k", "gk", { buffer = true, silent = true, desc = "LaTeX: up one screen line (soft wrap)" })
 
 					-- Auto-enable zen mode for distraction-free writing
 					vim.defer_fn(function()
@@ -138,7 +138,7 @@ return {
 		"folke/zen-mode.nvim",
 		cmd = "ZenMode",
 		keys = {
-			{ "<leader>zen", "<cmd>ZenMode<cr>", desc = "Toggle Zen Mode" },
+			{ "<leader>zen", "<cmd>ZenMode<cr>", desc = "LaTeX: toggle Zen Mode (distraction-free)" },
 		},
 		ft = "tex",
 		opts = {

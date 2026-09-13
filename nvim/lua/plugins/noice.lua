@@ -5,7 +5,7 @@ return {
     -- add any options here
   },
   keys = {
-    { "<leader>nd", "<cmd>NoiceDismiss<cr>", desc = "Dismiss notifications" },
+    { "<leader>nd", "<cmd>NoiceDismiss<cr>", desc = "Noice: dismiss visible notifications" },
   },
   dependencies = {
     -- if you lazy-load any plugin below, make sure to add proper `module="..."` entries

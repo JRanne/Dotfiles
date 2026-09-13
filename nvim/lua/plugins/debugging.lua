@@ -26,11 +26,11 @@ return {
 			dapui.close()
 		end
 
-		vim.keymap.set("n", "<Leader>dt", ":DapToggleBreakpoint<CR>")
-		vim.keymap.set("n", "<Leader>dc", ":DapContinue<CR>")
-		vim.keymap.set("n", "<Leader>dx", ":DapTerminate<CR>")
-		vim.keymap.set("n", "<Leader>do", ":DapStepOver<CR>")
-		vim.keymap.set("n", "<Leader>di", ":DapStepInto<CR>")
-		vim.keymap.set("n", "<Leader>dO", ":DapStepOut<CR>")
+		vim.keymap.set("n", "<Leader>dt", ":DapToggleBreakpoint<CR>", { desc = "Debug: toggle breakpoint" })
+		vim.keymap.set("n", "<Leader>dc", ":DapContinue<CR>", { desc = "Debug: start / continue" })
+		vim.keymap.set("n", "<Leader>dx", ":DapTerminate<CR>", { desc = "Debug: terminate session" })
+		vim.keymap.set("n", "<Leader>do", ":DapStepOver<CR>", { desc = "Debug: step over" })
+		vim.keymap.set("n", "<Leader>di", ":DapStepInto<CR>", { desc = "Debug: step into" })
+		vim.keymap.set("n", "<Leader>dO", ":DapStepOut<CR>", { desc = "Debug: step out" })
 	end,
 }

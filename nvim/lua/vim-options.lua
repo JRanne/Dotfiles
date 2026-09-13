@@ -15,24 +15,24 @@ vim.cmd("set shiftwidth=2")
 vim.cmd("set relativenumber")
 vim.cmd("set clipboard=unnamedplus")
 vim.g.mapleader = "å"
-vim.api.nvim_set_keymap('i', '<C-l>', '<Esc>la', { noremap = true, silent = true })
+vim.api.nvim_set_keymap('i', '<C-l>', '<Esc>la', { noremap = true, silent = true, desc = "Insert: move cursor one char right" })
 
 
 
 -- Copilot mapping
-vim.api.nvim_set_keymap('i', '<Leader><Tab>', 'copilot#Accept("<CR>")', {expr = true, silent = true})
-vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR><Esc>", { desc = "Clear search highlight on Esc" })
+vim.api.nvim_set_keymap('i', '<Leader><Tab>', 'copilot#Accept("<CR>")', { expr = true, silent = true, desc = "Copilot: accept inline suggestion" })
+vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR><Esc>", { desc = "Search: clear highlight" })
 
 
 vim.keymap.set("n", "<leader>gp", function()
   vim.cmd("silent !prettier --write " .. vim.fn.expand("%"))
   vim.cmd("edit!") -- reload the file after formatting
-end, { desc = "Format file with Prettier" })
+end, { desc = "Format: run Prettier on this file" })
 
 -- Keybinds for Copilot chat
-vim.keymap.set("n", "<leader>cc", "<cmd>CopilotChatOpen<CR>", { desc = "Open Copilot chat" })
+vim.keymap.set("n", "<leader>cc", "<cmd>CopilotChatOpen<CR>", { desc = "Copilot: open chat window" })
 -- Copilot chat prompts:CopilotChatPrompts
-vim.keymap.set("n", "<leader>cp", "<cmd>Copilot chat prompts<CR>", { desc = "Open Copilot chat prompts" })
+vim.keymap.set("n", "<leader>cp", "<cmd>Copilot chat prompts<CR>", { desc = "Copilot: open chat prompt library" })
 
 
 -- Set additional filetypes

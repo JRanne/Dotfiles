@@ -10,7 +10,7 @@ return {
         require("conform").format({ async = true, lsp_fallback = true })
       end,
       mode = "",
-      desc = "Format buffer",
+      desc = "Format: buffer via conform (LSP fallback)",
     },
   },
   opts = {

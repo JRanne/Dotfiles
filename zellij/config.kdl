@@ -280,6 +280,7 @@ load_plugins {
 // Default: default
 // 
 // theme "dracula"
+theme "omarchy"
  
 // Choose the base input mode of zellij.
 // Default: normal
