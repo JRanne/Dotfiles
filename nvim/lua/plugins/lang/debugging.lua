@@ -4,12 +4,20 @@ return {
 		"leoluz/nvim-dap-go",
 		"mfussenegger/nvim-dap-python",
 		"rcarriga/nvim-dap-ui",
+		"nvim-neotest/nvim-nio",
 		"tpope/vim-fugitive",
 	},
 	config = function()
 		require("dapui").setup()
 		require("dap-go").setup()
-		require("dap-python").setup("python")
+
+		-- debugpy lives in the virtualenv Mason builds for it; fall back to the
+		-- system interpreter (macOS has no bare `python`).
+		local debugpy_python = vim.fn.stdpath("data") .. "/mason/packages/debugpy/venv/bin/python"
+		if not vim.uv.fs_stat(debugpy_python) then
+			debugpy_python = vim.fn.exepath("python3") ~= "" and "python3" or "python"
+		end
+		require("dap-python").setup(debugpy_python)
 
 		local dap, dapui = require("dap"), require("dapui")
 

@@ -24,6 +24,5 @@ return {
       }
     })
     vim.keymap.set('n', '<space>n', ':Neotree filesystem reveal left<CR>', { desc = 'File tree: reveal current file (left sidebar)' })
-    vim.keymap.set('n', '<Space>n', ':Neotree filesystem reveal left<CR>', { desc = 'File tree: reveal current file (left sidebar)' })
   end,
 }

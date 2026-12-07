@@ -166,8 +166,7 @@ return {
   {
     "folke/sidekick.nvim",
     opts = {
-      -- Next Edit Suggestions need copilot-lsp; this config only has
-      -- github/copilot.vim (disabled at startup), so keep nes off.
+      -- Next Edit Suggestions need copilot-lsp, which is not installed.
       nes = { enabled = false },
       cli = {
         win = { layout = "right", split = { width = 90 } },

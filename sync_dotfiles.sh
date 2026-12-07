@@ -1,39 +1,43 @@
+#!/usr/bin/env bash
+# Symlink the configs in this repository into ~/.config.
+# Works wherever the repository is cloned; an existing config that is not
+# already a symlink is moved aside to <name>.bak.<timestamp>, never deleted.
+set -euo pipefail
 
-#!/bin/bash
-
-# Source directory
-DOTFILES_DIR=~/dotfiles
-
-# Target directory
-CONFIG_DIR=~/.config
+DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 
 # List of configurations to mirror
 CONFIGS=("kitty" "nvim" "starship" "zellij")
 
-# Ensure the ~/.config directory exists
 mkdir -p "$CONFIG_DIR"
 
-echo "Starting to mirror dotfiles..."
+echo "Linking dotfiles from $DOTFILES_DIR into $CONFIG_DIR..."
 
-# Loop through the configurations
 for config in "${CONFIGS[@]}"; do
   SOURCE="$DOTFILES_DIR/$config"
   TARGET="$CONFIG_DIR/$config"
 
-  # Check if the source exists
-  if [ -e "$SOURCE" ]; then
-    # Remove the existing target if it's already a file/symlink
-    if [ -L "$TARGET" ] || [ -e "$TARGET" ]; then
-      echo "Removing existing $TARGET..."
-      rm -rf "$TARGET"
-    fi
-
-    # Create a symlink from the source to the target
-    echo "Creating symlink for $config..."
-    ln -s "$SOURCE" "$TARGET"
-  else
+  if [ ! -e "$SOURCE" ]; then
     echo "Warning: $SOURCE does not exist, skipping..."
+    continue
   fi
+
+  if [ -L "$TARGET" ]; then
+    if [ "$(readlink "$TARGET")" = "$SOURCE" ]; then
+      echo "$config: already linked"
+      continue
+    fi
+    # A symlink holds no data of its own, so replacing it loses nothing.
+    rm "$TARGET"
+  elif [ -e "$TARGET" ]; then
+    BACKUP="$TARGET.bak.$(date +%Y%m%d%H%M%S)"
+    echo "$config: moving existing $TARGET to $BACKUP"
+    mv "$TARGET" "$BACKUP"
+  fi
+
+  ln -s "$SOURCE" "$TARGET"
+  echo "$config: linked"
 done
 
-echo "Dotfiles successfully mirrored!"
+echo "Done."

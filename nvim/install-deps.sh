@@ -1,33 +1,37 @@
 #!/usr/bin/env bash
+# Installs what the Neovim config needs from the system package manager.
+#
+# Language servers, formatters (stylua, prettier, black, isort, goimports) and
+# debug adapters (debugpy, delve) are NOT installed here: Mason installs them
+# inside Neovim on first start, the same way on every machine.
+#
+#   ./install-deps.sh             everything
+#   ./install-deps.sh --no-latex  skip TeX and the PDF viewer (several GB)
 
-set -e
+set -euo pipefail
 
-# Colors for output
+WITH_LATEX=1
+for arg in "$@"; do
+    case "$arg" in
+        --no-latex) WITH_LATEX=0 ;;
+        -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "Unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
+
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
-print_header() {
-    echo -e "\n${BLUE}===================================${NC}"
-    echo -e "${BLUE}  $1${NC}"
-    echo -e "${BLUE}===================================${NC}\n"
-}
+print_header()  { echo -e "\n${BLUE}== $1 ==${NC}"; }
+print_success() { echo -e "${GREEN}✓ $1${NC}"; }
+print_warning() { echo -e "${YELLOW}! $1${NC}"; }
+print_error()   { echo -e "${RED}✗ $1${NC}"; }
 
-print_success() {
-    echo -e "${GREEN}✓ $1${NC}"
-}
+have() { command -v "$1" &> /dev/null; }
 
-print_warning() {
-    echo -e "${YELLOW}! $1${NC}"
-}
-
-print_error() {
-    echo -e "${RED}✗ $1${NC}"
-}
-
-# Detect OS
 detect_os() {
     if [[ "$OSTYPE" == "darwin"* ]]; then
         echo "macos"
@@ -41,8 +45,6 @@ detect_os() {
 }
 
 OS=$(detect_os)
-
-print_header "Neovim Dependencies Installer"
 echo "Detected OS: $OS"
 
 if [ "$OS" == "unknown" ]; then
@@ -50,391 +52,178 @@ if [ "$OS" == "unknown" ]; then
     exit 1
 fi
 
-# Package manager commands
-install_arch() {
-    sudo pacman -S --needed --noconfirm "$@"
+install_arch()   { sudo pacman -S --needed --noconfirm "$@"; }
+install_debian() { sudo apt-get install -y "$@"; }
+install_macos()  { brew install "$@"; }
+
+nvim_is_new_enough() {
+    have nvim && nvim --headless -u NONE "+if !has('nvim-0.12') | cquit | endif" +qa &> /dev/null
 }
 
-install_arch_aur() {
-    if command -v yay &> /dev/null; then
-        yay -S --needed --noconfirm "$@"
-    elif command -v paru &> /dev/null; then
-        paru -S --needed --noconfirm "$@"
-    else
-        print_warning "No AUR helper found. Please install $* manually or install yay/paru."
-    fi
+# Debian and Ubuntu ship a Neovim that is too old, so use the official build.
+install_nvim_tarball() {
+    local arch
+    case "$(uname -m)" in
+        x86_64) arch="x86_64" ;;
+        aarch64|arm64) arch="arm64" ;;
+        *) print_error "No official Neovim build for $(uname -m); install 0.12+ manually."; return 1 ;;
+    esac
+    local tmp
+    tmp="$(mktemp -d)"
+    curl -fL -o "$tmp/nvim.tar.gz" \
+        "https://github.com/neovim/neovim/releases/latest/download/nvim-linux-${arch}.tar.gz"
+    sudo rm -rf "/opt/nvim-linux-${arch}"
+    sudo tar -C /opt -xzf "$tmp/nvim.tar.gz"
+    sudo ln -sf "/opt/nvim-linux-${arch}/bin/nvim" /usr/local/bin/nvim
+    rm -rf "$tmp"
 }
 
-install_debian() {
-    sudo apt-get install -y "$@"
-}
-
-install_macos() {
-    brew install "$@"
-}
-
-# Update package manager
-print_header "Updating Package Manager"
-
+# ---------------------------------------------------------------------------
+print_header "Package manager"
 case $OS in
     arch)
-        sudo pacman -Syu --noconfirm
-        print_success "Pacman updated"
+        sudo pacman -Sy
         ;;
     debian)
-        sudo apt-get update && sudo apt-get upgrade -y
-        print_success "APT updated"
+        sudo apt-get update
         ;;
     macos)
-        if ! command -v brew &> /dev/null; then
-            print_warning "Homebrew not found. Installing..."
-            /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        if ! have brew; then
+            print_error "Homebrew is not installed. Install it from https://brew.sh and run this again."
+            exit 1
         fi
         brew update
-        print_success "Homebrew updated"
         ;;
 esac
 
-# ================================
-# Core Dependencies
-# ================================
-print_header "Installing Core Dependencies"
-
+# ---------------------------------------------------------------------------
+print_header "Neovim, git and a C compiler"
 case $OS in
     arch)
-        install_arch neovim git curl wget unzip
+        install_arch neovim git curl unzip base-devel
         ;;
     debian)
-        # Neovim from unstable/backports for newer version
-        if ! command -v nvim &> /dev/null; then
-            print_warning "Installing Neovim from source or PPA recommended for latest version"
-            install_debian neovim
+        install_debian git curl unzip build-essential
+        if ! nvim_is_new_enough; then
+            install_nvim_tarball
         fi
-        install_debian git curl wget unzip
         ;;
     macos)
-        install_macos neovim git curl wget
+        install_macos neovim git
+        # The C compiler comes with the Xcode command line tools.
+        if ! xcode-select -p &> /dev/null; then
+            print_warning "Installing the Xcode command line tools; rerun this script when that finishes."
+            xcode-select --install || true
+        fi
         ;;
 esac
-print_success "Core dependencies installed"
 
-# ================================
-# Search Tools (Telescope deps)
-# ================================
-print_header "Installing Search Tools (ripgrep, fd)"
-
+# ---------------------------------------------------------------------------
+print_header "Search tools (Telescope)"
 case $OS in
     arch)
         install_arch ripgrep fd
         ;;
     debian)
         install_debian ripgrep fd-find
-        # Create symlink for fd (Debian names it fdfind)
-        if [ ! -L /usr/local/bin/fd ] && command -v fdfind &> /dev/null; then
-            sudo ln -sf "$(which fdfind)" /usr/local/bin/fd
+        # Debian names the binary fdfind
+        if ! have fd && have fdfind; then
+            sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd
         fi
         ;;
     macos)
         install_macos ripgrep fd
         ;;
 esac
-print_success "Search tools installed"
 
-# ================================
-# Programming Languages
-# ================================
-print_header "Installing Programming Languages"
-
-# Go
-echo "Installing Go..."
+# ---------------------------------------------------------------------------
+print_header "Runtimes Mason needs (Node.js, Python, Go)"
 case $OS in
     arch)
-        install_arch go
+        have node || install_arch nodejs npm
+        have python3 || install_arch python
+        have go || install_arch go
         ;;
     debian)
-        install_debian golang-go
-        ;;
-    macos)
-        install_macos go
-        ;;
-esac
-print_success "Go installed"
-
-# Rust
-echo "Installing Rust..."
-if ! command -v rustc &> /dev/null; then
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-    source "$HOME/.cargo/env"
-    print_success "Rust installed via rustup"
-else
-    print_success "Rust already installed"
-fi
-
-# Python
-echo "Installing Python..."
-case $OS in
-    arch)
-        install_arch python python-pip python-virtualenv
-        ;;
-    debian)
-        install_debian python3 python3-pip python3-venv
-        ;;
-    macos)
-        install_macos python
-        ;;
-esac
-print_success "Python installed"
-
-# Node.js
-echo "Installing Node.js..."
-case $OS in
-    arch)
-        install_arch nodejs npm
-        ;;
-    debian)
-        # Install Node.js via NodeSource for latest LTS
-        if ! command -v node &> /dev/null; then
+        if ! have node; then
             curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
             install_debian nodejs
         fi
+        install_debian python3 python3-venv
+        have go || install_debian golang-go
         ;;
     macos)
-        install_macos node
+        have node || install_macos node
+        have python3 || install_macos python
+        have go || install_macos go
         ;;
 esac
-print_success "Node.js installed"
 
-# ================================
-# LaTeX Support (vimtex)
-# ================================
-print_header "Installing LaTeX Support"
+# ---------------------------------------------------------------------------
+print_header "tree-sitter CLI (parser compilation)"
+if have tree-sitter; then
+    print_success "tree-sitter already installed"
+else
+    case $OS in
+        arch)   install_arch tree-sitter-cli ;;
+        debian) sudo npm install -g tree-sitter-cli ;;
+        macos)  install_macos tree-sitter-cli ;;
+    esac
+fi
 
-case $OS in
-    arch)
-        install_arch texlive-basic texlive-latex texlive-latexrecommended texlive-latexextra latexmk zathura zathura-pdf-mupdf
-        ;;
-    debian)
-        install_debian texlive-latex-base texlive-latex-recommended texlive-latex-extra latexmk zathura
-        ;;
-    macos)
-        if ! command -v latexmk &> /dev/null; then
-            print_warning "Installing MacTeX (this may take a while)..."
-            brew install --cask mactex-no-gui
-        fi
-        install_macos zathura zathura-pdf-mupdf
-        ;;
-esac
-print_success "LaTeX support installed"
-
-# ================================
-# Formatters & Linters
-# ================================
-print_header "Installing Formatters & Linters"
-
-# Stylua (Lua formatter)
-echo "Installing stylua..."
-case $OS in
-    arch)
-        install_arch stylua
-        ;;
-    debian)
-        cargo install stylua
-        ;;
-    macos)
-        install_macos stylua
-        ;;
-esac
-print_success "stylua installed"
-
-# Prettier (JS/TS/HTML/CSS formatter)
-echo "Installing prettier..."
-sudo npm install -g prettier
-print_success "prettier installed"
-
-# Python formatters
-echo "Installing Python formatters (black, isort)..."
-pip3 install --user black isort
-print_success "Python formatters installed"
-
-# Terraform tools
-echo "Installing Terraform tools..."
+# ---------------------------------------------------------------------------
+print_header "Terraform (formatting)"
 case $OS in
     arch)
         install_arch terraform
-        install_arch_aur tflint
         ;;
     debian)
-        # Terraform
-        if ! command -v terraform &> /dev/null; then
+        if ! have terraform; then
             curl -fsSL https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
             echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
             sudo apt-get update
             install_debian terraform
         fi
-        # tflint
-        curl -s https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
         ;;
     macos)
-        install_macos terraform tflint
+        have terraform || { brew tap hashicorp/tap && brew install hashicorp/tap/terraform; }
         ;;
 esac
-print_success "Terraform tools installed"
 
-# ================================
-# Debuggers (DAP)
-# ================================
-print_header "Installing Debuggers"
-
-# Delve (Go debugger)
-echo "Installing delve (Go debugger)..."
-go install github.com/go-delve/delve/cmd/dlv@latest
-print_success "delve installed"
-
-# LLDB (for codelldb/Rust debugging)
-echo "Installing LLDB..."
-case $OS in
-    arch)
-        install_arch lldb
-        ;;
-    debian)
-        install_debian lldb
-        ;;
-    macos)
-        # LLDB comes with Xcode command line tools
-        if ! command -v lldb &> /dev/null; then
-            xcode-select --install 2>/dev/null || true
-        fi
-        ;;
-esac
-print_success "LLDB installed"
-
-# ================================
-# Additional Tools
-# ================================
-print_header "Installing Additional Tools"
-
-# Bash language server dependency
-case $OS in
-    arch)
-        install_arch bash-language-server shellcheck
-        ;;
-    debian)
-        sudo npm install -g bash-language-server
-        install_debian shellcheck
-        ;;
-    macos)
-        install_macos bash-language-server shellcheck
-        ;;
-esac
-print_success "Shell tools installed"
-
-# Tree-sitter CLI (for parser compilation)
-echo "Installing tree-sitter CLI..."
-case $OS in
-    arch)
-        install_arch tree-sitter
-        ;;
-    debian|macos)
-        cargo install tree-sitter-cli
-        ;;
-esac
-print_success "tree-sitter CLI installed"
-
-# ================================
-# Optional: Ollama (Local LLM)
-# ================================
-print_header "Optional: Ollama (Local LLM)"
-
-read -p "Install Ollama for local LLM support? (y/N) " -n 1 -r
-echo
-if [[ $REPLY =~ ^[Yy]$ ]]; then
-    curl -fsSL https://ollama.com/install.sh | sh
-    print_success "Ollama installed"
+# ---------------------------------------------------------------------------
+if [ "$WITH_LATEX" == 1 ]; then
+    print_header "LaTeX (XeLaTeX, latexmk, biber) and PDF viewer"
+    case $OS in
+        arch)
+            install_arch texlive-basic texlive-latex texlive-latexrecommended texlive-latexextra \
+                texlive-xetex texlive-bibtexextra texlive-binextra biber zathura zathura-pdf-mupdf
+            ;;
+        debian)
+            install_debian texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+                texlive-xetex texlive-bibtex-extra biber latexmk zathura
+            ;;
+        macos)
+            have latexmk || brew install --cask mactex-no-gui
+            # Skim is the viewer vimtex drives on macOS (forward and inverse search).
+            [ -d /Applications/Skim.app ] || brew install --cask skim
+            ;;
+    esac
 else
-    print_warning "Skipping Ollama installation"
+    print_warning "Skipping LaTeX (--no-latex)"
 fi
 
-# ================================
-# Setup Go and Rust paths
-# ================================
-print_header "Setting up PATH"
-
-SHELL_RC=""
-if [ -n "$ZSH_VERSION" ] || [ -f "$HOME/.zshrc" ]; then
-    SHELL_RC="$HOME/.zshrc"
-elif [ -n "$BASH_VERSION" ] || [ -f "$HOME/.bashrc" ]; then
-    SHELL_RC="$HOME/.bashrc"
+# ---------------------------------------------------------------------------
+print_header "Check"
+if nvim_is_new_enough; then
+    print_success "$(nvim --version | head -n 1)"
+else
+    print_error "Neovim 0.12 or newer is required; found: $(nvim --version 2> /dev/null | head -n 1 || echo none)"
+    exit 1
 fi
 
-if [ -n "$SHELL_RC" ]; then
-    # Go path
-    if ! grep -q 'GOPATH' "$SHELL_RC"; then
-        echo 'export GOPATH="$HOME/go"' >> "$SHELL_RC"
-        echo 'export PATH="$PATH:$GOPATH/bin"' >> "$SHELL_RC"
-    fi
-
-    # Rust/Cargo path
-    if ! grep -q '.cargo/bin' "$SHELL_RC"; then
-        echo 'export PATH="$PATH:$HOME/.cargo/bin"' >> "$SHELL_RC"
-    fi
-
-    # Python user packages
-    if ! grep -q '.local/bin' "$SHELL_RC"; then
-        echo 'export PATH="$PATH:$HOME/.local/bin"' >> "$SHELL_RC"
-    fi
-
-    print_success "PATH variables added to $SHELL_RC"
-fi
-
-# ================================
-# Mason will handle LSP servers
-# ================================
-print_header "LSP Servers"
-
-echo "The following LSP servers will be auto-installed by Mason when you open Neovim:"
-echo "  - bashls (Bash)"
-echo "  - rust_analyzer (Rust)"
-echo "  - lua_ls (Lua)"
-echo "  - marksman (Markdown)"
-echo "  - pyright (Python)"
-echo "  - terraformls (Terraform)"
-echo "  - tflint (Terraform)"
-echo "  - jsonls (JSON)"
-echo "  - gopls (Go)"
-echo "  - html (HTML)"
-echo "  - cssls (CSS)"
-echo "  - texlab (LaTeX)"
-echo "  - ts_ls (TypeScript/JavaScript)"
-echo "  - yamlls (YAML)"
-echo "  - tailwindcss-language-server (Tailwind CSS)"
-
-print_warning "Run :Mason in Neovim to manage LSP servers"
-
-# ================================
-# Summary
-# ================================
-print_header "Installation Complete!"
-
-echo "Installed components:"
-echo "  ✓ Core: neovim, git, curl, wget"
-echo "  ✓ Search: ripgrep, fd"
-echo "  ✓ Languages: Go, Rust, Python, Node.js"
-echo "  ✓ LaTeX: texlive, latexmk, zathura"
-echo "  ✓ Formatters: stylua, prettier, black, isort"
-echo "  ✓ Terraform: terraform, tflint"
-echo "  ✓ Debuggers: delve, lldb"
-echo "  ✓ Shell: bash-language-server, shellcheck"
-echo "  ✓ Tree-sitter CLI"
-echo ""
+echo
 echo "Next steps:"
-echo "  1. Restart your terminal or run: source $SHELL_RC"
-echo "  2. Open Neovim - Mason will auto-install LSP servers"
-echo "  3. Run :checkhealth to verify everything works"
-echo ""
-
-if [ "$OS" == "macos" ]; then
-    print_warning "macOS users: You may need to restart your terminal for PATH changes"
-fi
-
-print_warning "GitHub Copilot: Run :Copilot setup in Neovim to authenticate"
-print_warning "Wakatime: Run :WakaTimeApiKey in Neovim to set your API key"
+echo "  1. Link the config:  ../sync_dotfiles.sh"
+echo "  2. Install plugins at the pinned versions:  nvim --headless '+Lazy! restore' +qa"
+echo "  3. Open nvim once; Mason installs language servers and formatters"
+echo "  4. Run  :checkhealth config  to see what is still missing"

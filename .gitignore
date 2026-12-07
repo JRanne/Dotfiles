@@ -39,3 +39,6 @@ github-copilot/*
 Docker Desktop/*
 .gsd-keyboard.settings-ported
 gnome-initial-setup-done
+
+# Per-machine Neovim overrides
+nvim/lua/local.lua

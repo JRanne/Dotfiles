@@ -1,29 +1,23 @@
-vim.g.maplocalleader = ','
--- setting up package manager
-local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.loop.fs_stat(lazypath) then
-  vim.fn.system({
-    "git",
-    "clone",
-    "--filter=blob:none",
-    "https://github.com/folke/lazy.nvim.git",
-    "--branch=stable", -- latest stable release
-    lazypath,
-  })
+-- Entry point. Everything else lives in lua/config and lua/plugins.
+if vim.fn.has("nvim-0.12") == 0 then
+  vim.api.nvim_echo({
+    {
+      "This config needs Neovim 0.12 or newer (found " .. tostring(vim.version()) .. "). Nothing was loaded.",
+      "ErrorMsg",
+    },
+  }, true, {})
+  return
 end
-vim.opt.rtp:prepend(lazypath)
 
--- get lazy configs and plugs (points to plugins.lua)
-require("vim-options")
-require("lazy").setup("plugins")
+require("config.options")
 
--- Copilot setup
-vim.cmd(":Copilot disable")
+-- Optional per-machine overrides in lua/local.lua (not in git). It runs before
+-- the plugins load, so it can change the leader key or set vim.g flags.
+local ok, err = pcall(require, "local")
+if not ok and not tostring(err):find("module 'local' not found", 1, true) then
+  vim.notify("lua/local.lua failed: " .. tostring(err), vim.log.levels.ERROR)
+end
 
--- Make Nvim transparent
-vim.cmd [[
-  highlight Normal guibg=none
-  highlight NonText guibg=none
-  highlight Normal ctermbg=none
-  highlight Nontext ctermbg=none
-]]
+require("config.keymaps")
+require("config.clipboard").setup()
+require("config.lazy")

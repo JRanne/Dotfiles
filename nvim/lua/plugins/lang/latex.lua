@@ -1,10 +1,13 @@
+local platform = require("config.platform")
+
 return {
 	{
 		"lervag/vimtex",
 		ft = "tex",
 		config = function()
-			-- Use zathura as PDF viewer with synctex support
-			vim.g.vimtex_view_method = "zathura"
+			-- PDF viewer with synctex support: Skim on macOS, zathura on Linux,
+			-- the system default viewer when neither is installed
+			vim.g.vimtex_view_method = platform.pdf_viewer()
 
 			-- Compiler settings
 			vim.g.vimtex_compiler_method = "latexmk"
@@ -15,7 +18,8 @@ return {
 					"-xelatex",
 					"-shell-escape",
 					"-verbose",
-					"-file-line-error",
+					-- No -file-line-error: texlab only parses classic "! ..." errors
+					-- from main.log, so that format hides compile errors from the LSP
 					"-synctex=1",
 					"-interaction=nonstopmode",
 				},
@@ -39,14 +43,41 @@ return {
 				styles = 1,
 			}
 
-			-- Set local leader key
-			vim.g.maplocalleader = ","
-
 			-- Stop compiler on exit to prevent stale latexmk processes
 			vim.api.nvim_create_autocmd("VimLeave", {
 				pattern = "*.tex",
 				callback = function()
 					vim.cmd("VimtexStop")
+				end,
+			})
+
+			-- Notify on compile failure (zen mode hides the quickfix list and sign column)
+			vim.api.nvim_create_autocmd("User", {
+				pattern = "VimtexEventCompileFailed",
+				callback = function()
+					-- Read the first "! ..." error and its "l.NN" line straight from the log;
+					-- vimtex's quickfix parser misses some errors
+					local msg = "LaTeX compile failed"
+					local vt = vim.b.vimtex
+					local log = vt and (vt.root .. "/" .. vt.name .. ".log")
+					if log and vim.fn.filereadable(log) == 1 then
+						local err
+						for _, line in ipairs(vim.fn.readfile(log)) do
+							if not err then
+								err = line:match("^! (.*)")
+							else
+								local lnum = line:match("^l%.(%d+)")
+								if lnum then
+									msg = string.format("%s: line %s: %s (]d to jump)", msg, lnum, err)
+									break
+								end
+							end
+						end
+						if err and not msg:find(err, 1, true) then
+							msg = msg .. ": " .. err
+						end
+					end
+					vim.notify(msg, vim.log.levels.ERROR)
 				end,
 			})
 
@@ -185,8 +216,11 @@ return {
 	},
 
 	-- bibdrop: paste BibTeX from clipboard into .bib and insert cite command
+	-- Loads from ~/repositories/bibdrop.nvim when that checkout exists (see
+	-- `dev` in config/lazy.lua), from GitHub otherwise.
 	{
-		dir = "/home/juuso/repositories/bibdrop.nvim",
+		"JuusoRanne/bibdrop.nvim",
+		dev = true,
 		ft = "tex",
 		opts = {
 			cite_command = "parencite", -- "cite", "parencite", "textcite"
